@@ -94,8 +94,9 @@ textarea[readonly]{background:#f5f5f7}
   </div>
 
   <div id="alts"></div>
+
   <label style="margin-top:8px">Enunciation (English)</label>
-<div id="enunciation" style="background:#f0f0f0;padding:8px;border-radius:8px;min-height:24px;"></div>
+  <div id="enunciation" style="background:#f0f0f0;padding:8px;border-radius:8px;min-height:24px;"></div>
 
   <div style="margin-top:14px">
     <a href="index.html" style="text-decoration:none;">
@@ -167,6 +168,24 @@ async function tryMyMemory(q,target){
   return null;
 }
 
+/* ====== ENUNCIATION (ENGLISH) ====== */
+async function updateEnunciation(translatedText, targetLang){
+  const box = document.getElementById('enunciation');
+  if (!translatedText){ box.textContent=''; return; }
+  // If target is already English, show the same text (or you can choose to blank it)
+  if (targetLang === 'en'){ box.textContent = translatedText; return; }
+
+  try{
+    const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(translatedText)}&langpair=${targetLang}|en`);
+    if (!res.ok) throw new Error('enunciation fetch failed');
+    const data = await res.json();
+    const enun = data?.responseData?.translatedText?.trim();
+    box.textContent = enun || "(no enunciation available)";
+  }catch(e){
+    box.textContent = "(failed to fetch enunciation)";
+  }
+}
+
 /* ====== MAIN TRANSLATE ACTION ====== */
 document.getElementById("translateButton").addEventListener("click",async()=>{
   const text=document.getElementById("inputText").value.trim();
@@ -175,6 +194,7 @@ document.getElementById("translateButton").addEventListener("click",async()=>{
   const status=document.getElementById("status");
   const outBox=document.getElementById("outputText");
   document.getElementById("alts").innerHTML="";
+  document.getElementById("enunciation").textContent = ""; // clear previous
   if (!text) return alert("Enter text to translate!");
   status.textContent="Translating...";
   outBox.value="";
@@ -183,6 +203,7 @@ document.getElementById("translateButton").addEventListener("click",async()=>{
     outBox.value=override.primary;
     showAlternatives(override.options);
     status.textContent="Used curated translation ✅";
+    await updateEnunciation(override.primary, target);
     return;
   }
   const forceEn=looksEnglish(text);
@@ -191,7 +212,10 @@ document.getElementById("translateButton").addEventListener("click",async()=>{
   if (translated){
     outBox.value=translated;
     status.textContent="Done.";
-  } else {status.textContent="Translation failed. Try again later.";}
+    await updateEnunciation(translated, target);
+  } else {
+    status.textContent="Translation failed. Try again later.";
+  }
 });
 
 /* ====== VOICE INPUT FEATURE ====== */
@@ -253,4 +277,3 @@ document.getElementById('speakButton').addEventListener('click', () => {
 });
 </script>
 </body>
-</html>
